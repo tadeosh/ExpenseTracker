@@ -1,5 +1,6 @@
 ﻿using ExpenseTracker.Helpers;
 using ExpenseTracker.Models;
+using ExpenseTracker.Models.Exceptions;
 using ExpenseTracker.Models.Reports;
 using ExpenseTracker.Resources.Strings;
 using ExpenseTracker.Services.Interfaces;
@@ -51,63 +52,30 @@ namespace ExpenseTracker.Services
             return category.Id;
         }
 
-        private async Task<decimal> ConvertReportAmountAsync(decimal amount,int accountId,DateTime transactionDate,string baseCurrency,IReadOnlyDictionary<int, string> accountCurrencyById,
-            IDictionary<(string SourceCurrency,string TargetCurrency,DateTime Date),decimal?> exchangeRateCache)
+        private async Task<decimal> ConvertReportAmountAsync(decimal amount, int accountId, DateTime transactionDate, string baseCurrency, IReadOnlyDictionary<int, string> accountCurrencyById, IDictionary<(string SourceCurrency, string TargetCurrency, DateTime Date), decimal?> exchangeRateCache)
         {
-            var normalizedBaseCurrency =
-                baseCurrency
-                    .Trim()
-                    .ToUpperInvariant();
+            var normalizedBaseCurrency = baseCurrency.Trim().ToUpperInvariant();
 
-            var sourceCurrency =
-                accountCurrencyById.TryGetValue(
-                    accountId,
-                    out var accountCurrency)
-                    ? accountCurrency
-                        .Trim()
-                        .ToUpperInvariant()
-                    : normalizedBaseCurrency;
+            var sourceCurrency = accountCurrencyById.TryGetValue(accountId, out var accountCurrency)
+                ? accountCurrency.Trim().ToUpperInvariant()
+                : normalizedBaseCurrency;
 
-            if (string.Equals(
-                    sourceCurrency,
-                    normalizedBaseCurrency,
-                    StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(sourceCurrency, normalizedBaseCurrency, StringComparison.OrdinalIgnoreCase))
+                return MoneyMath.RoundAmount(amount);
+
+            var cacheKey = (SourceCurrency: sourceCurrency, TargetCurrency: normalizedBaseCurrency, Date: transactionDate.Date);
+
+            if (!exchangeRateCache.TryGetValue(cacheKey, out var exchangeRate))
             {
-                return amount;
+                exchangeRate = await _databaseService.GetApplicableExchangeRateAsync(sourceCurrency, normalizedBaseCurrency, transactionDate.Date);
+                exchangeRateCache[cacheKey] = exchangeRate;
             }
 
-            var cacheKey = (
-                SourceCurrency: sourceCurrency,
-                TargetCurrency: normalizedBaseCurrency,
-                Date: transactionDate.Date);
+            if (!exchangeRate.HasValue || exchangeRate.Value <= 0m)
+                throw new MissingExchangeRateException(sourceCurrency, normalizedBaseCurrency, transactionDate.Date);
 
-            if (!exchangeRateCache.TryGetValue(
-                    cacheKey,
-                    out var exchangeRate))
-            {
-                exchangeRate =
-                    await _databaseService
-                        .GetApplicableExchangeRateAsync(
-                            sourceCurrency,
-                            normalizedBaseCurrency,
-                            transactionDate.Date);
 
-                exchangeRateCache[cacheKey] =
-                    exchangeRate;
-            }
-
-            if (!exchangeRate.HasValue ||
-                exchangeRate.Value <= 0m)
-            {
-                // Zachowujemy dotychczasowe zachowanie raportu:
-                // brak kursu nie usuwa transakcji z zestawienia.
-                // Osobny kontrakt błędów kursowych uporządkujemy
-                // wspólnie dla wszystkich raportów.
-                return amount;
-            }
-
-            return amount *
-                   (1m / exchangeRate.Value);
+            return MoneyMath.ConvertTransferAmount(amount, exchangeRate.Value);
         }
 
         public async Task<List<CategorySummary>> GetCategoryBreakdownAsync(ReportFilterContext context)
@@ -506,48 +474,54 @@ namespace ExpenseTracker.Services
         // ===================Top transactions==========================
         public async Task<List<TransactionDetailDto>> GetTopTransactionsAsync(ReportFilterContext context, int limit = 10)
         {
-            // 1. Wykorzystujemy bazę do wykonania najcięższej pracy (JOINy z kategoriami i kontami)
-            // Nie sortujemy jeszcze po Amount, bo baza nie zna docelowych kursów walut!
-            var transactionsDto = await _databaseService.GetTransactionsWithDetailsAsync(
-                context.AccountId, context.CategoryId, context.ProjectId,
-                null, null, null,
-                sortColumn: "Date", // Domyślne sortowanie
-                isAscending: false,
-                startDate: context.StartDate,
-                endDate: context.EndDate);
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentException.ThrowIfNullOrWhiteSpace(context.BaseCurrency);
 
-            // 2. Filtrujemy tylko wybrany typ (np. Wydatki)
+            var transactionsDto = await _databaseService.GetTransactionsWithDetailsAsync(context.AccountId, context.CategoryId, context.ProjectId, null, null, null, sortColumn: "Date", isAscending: false, startDate: context.StartDate, endDate: context.EndDate);
+
             var targetType = (int)(context.TransactionType ?? TransactionType.Expense);
-            var expenses = transactionsDto.Where(t => t.Type == targetType).ToList();
+            var expenses = transactionsDto.Where(transaction => transaction.Type == targetType).ToList();
 
-            if (!expenses.Any()) return new List<TransactionDetailDto>();
+            if (expenses.Count == 0)
+                return [];
 
-            // 3. Przeliczamy waluty w pamięci dla odfiltrowanego zbioru
-            foreach (var t in expenses)
+            var normalizedBaseCurrency = context.BaseCurrency.Trim().ToUpperInvariant();
+
+            foreach (var transaction in expenses)
             {
-                if (t.AccountCurrency != context.BaseCurrency)
+                var sourceCurrency = transaction.AccountCurrency?.Trim().ToUpperInvariant();
+
+                if (string.IsNullOrWhiteSpace(sourceCurrency))
+                    sourceCurrency = normalizedBaseCurrency;
+
+                if (string.Equals(sourceCurrency, normalizedBaseCurrency, StringComparison.OrdinalIgnoreCase))
                 {
-                    var rate = await _databaseService.GetApplicableExchangeRateAsync(t.AccountCurrency, context.BaseCurrency, t.Date);
-                    if (rate.HasValue && rate.Value > 0)
-                    {
-                        t.Amount = t.Amount * (1.0m / rate.Value);
-                        t.SignedAmount = -t.Amount;
-                        t.AccountCurrency = context.BaseCurrency;
-                    }
+                    transaction.Amount = MoneyMath.RoundAmount(transaction.Amount);
+                    transaction.SignedAmount = -transaction.Amount;
+                    transaction.AccountCurrency = normalizedBaseCurrency;
+                    continue;
                 }
+
+                var rate = await _databaseService.GetApplicableExchangeRateAsync(sourceCurrency, normalizedBaseCurrency, transaction.Date);
+
+                if (!rate.HasValue || rate.Value <= 0m)
+                {
+                    throw new MissingExchangeRateException(sourceCurrency, normalizedBaseCurrency, transaction.Date.Date);
+                }
+
+                transaction.Amount = MoneyMath.ConvertTransferAmount(transaction.Amount, rate.Value);
+                transaction.SignedAmount = -transaction.Amount;
+                transaction.AccountCurrency = normalizedBaseCurrency;
             }
 
-            // 4. Sortowanie po rzeczywistej (przewalutowanej) kwocie
-            return expenses
-                .OrderByDescending(t => t.Amount)
-                .Take(limit)
-                .ToList();
+            return expenses.OrderByDescending(transaction => transaction.Amount).Take(limit).ToList();
         }
 
         //==================== TRENDY ==========================
         public async Task<List<TrendDataPoint>> GetTrendAsync(ReportFilterContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            ArgumentException.ThrowIfNullOrWhiteSpace(context.BaseCurrency);
 
             var startDate = context.StartDate.Date;
             var endDate = context.EndDate.Date;
@@ -558,26 +532,36 @@ namespace ExpenseTracker.Services
             var transactions = await _databaseService.GetFilteredTransactionsAsync(context.AccountId, context.CategoryId, context.ProjectId, null, null, startDate, endDate);
 
             var relevantTransactions = transactions
-                .Where(x => x.Type == TransactionType.Income || x.Type == TransactionType.Expense)
+                .Where(transaction => transaction.Type == TransactionType.Income || transaction.Type == TransactionType.Expense)
                 .ToList();
 
             var accounts = await _databaseService.GetAccountsAsync(includeClosed: true);
-            var accountCurrencies = accounts.ToDictionary(x => x.Id, x => x.Currency);
+            var accountCurrencies = accounts.ToDictionary(account => account.Id, account => account.Currency);
 
+            var normalizedBaseCurrency = context.BaseCurrency.Trim().ToUpperInvariant();
             var grouping = GetTrendGrouping(startDate, endDate);
             var totals = new Dictionary<DateTime, (decimal Income, decimal Expense)>();
 
             foreach (var transaction in relevantTransactions)
             {
-                var amount = transaction.Amount;
-                var sourceCurrency = accountCurrencies.TryGetValue(transaction.AccountId, out var currency) ? currency : context.BaseCurrency;
+                var sourceCurrency = accountCurrencies.TryGetValue(transaction.AccountId, out var currency)
+                    ? currency.Trim().ToUpperInvariant()
+                    : normalizedBaseCurrency;
 
-                if (!string.Equals(sourceCurrency, context.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+                decimal amount;
+
+                if (string.Equals(sourceCurrency, normalizedBaseCurrency, StringComparison.OrdinalIgnoreCase))
                 {
-                    var rate = await _databaseService.GetApplicableExchangeRateAsync(sourceCurrency, context.BaseCurrency, transaction.Date);
+                    amount = MoneyMath.RoundAmount(transaction.Amount);
+                }
+                else
+                {
+                    var rate = await _databaseService.GetApplicableExchangeRateAsync(sourceCurrency, normalizedBaseCurrency, transaction.Date);
 
-                    if (rate.HasValue && rate.Value > 0)
-                        amount *= 1.0m / rate.Value;
+                    if (!rate.HasValue || rate.Value <= 0m)
+                        throw new MissingExchangeRateException(sourceCurrency, normalizedBaseCurrency, transaction.Date);
+
+                    amount = MoneyMath.ConvertTransferAmount(transaction.Amount, rate.Value);
                 }
 
                 var bucketDate = GetBucketStart(transaction.Date, grouping);
@@ -587,7 +571,7 @@ namespace ExpenseTracker.Services
 
                 if (transaction.Type == TransactionType.Income)
                     total.Income += amount;
-                else if (transaction.Type == TransactionType.Expense)
+                else
                     total.Expense += amount;
 
                 totals[bucketDate] = total;
@@ -597,8 +581,11 @@ namespace ExpenseTracker.Services
 
             foreach (var bucketDate in GenerateBucketDates(startDate, endDate, grouping))
             {
-                var total = totals.TryGetValue(bucketDate, out var value) ? value : (Income: 0m, Expense: 0m);
-                points.Add(new TrendDataPoint(bucketDate, total.Income, total.Expense));
+                var total = totals.TryGetValue(bucketDate, out var value)
+                    ? value
+                    : (Income: 0m, Expense: 0m);
+
+                points.Add(new TrendDataPoint(bucketDate, MoneyMath.RoundAmount(total.Income), MoneyMath.RoundAmount(total.Expense)));
             }
 
             return points;
@@ -842,12 +829,9 @@ namespace ExpenseTracker.Services
 
                     if (transaction.DestinationAccountId.HasValue)
                     {
-                        var destinationAmount =
-                            transaction.ExchangeRate.HasValue &&
-                            transaction.ExchangeRate.Value > 0
-                                ? transaction.Amount *
-                                  (1.0m / transaction.ExchangeRate.Value)
-                                : transaction.Amount;
+                        var destinationAmount = transaction.ExchangeRate.HasValue && transaction.ExchangeRate.Value > 0m
+                              ? MoneyMath.ConvertTransferAmount(transaction.Amount, transaction.ExchangeRate.Value)
+                                : MoneyMath.RoundAmount(transaction.Amount);
 
                         ApplyAmountToAccount(
                             transaction.DestinationAccountId.Value,
@@ -945,10 +929,7 @@ namespace ExpenseTracker.Services
                 }
 
                 if (!exchangeRate.HasValue || exchangeRate.Value <= 0m)
-                {
-                    throw new InvalidOperationException(AppResources.Reports_WealthMissingExchangeRate1 + $" {accountCurrency} → " + $"{normalizedBaseCurrency} " 
-                        + AppResources.Reports_WealthMissingExchangeRate2 + $" {snapshotDate.Date:d}.");
-                }
+                    throw new MissingExchangeRateException(accountCurrency, normalizedBaseCurrency, snapshotDate);
 
                 var convertedBalance =
                     accountBalance * (1.0m / exchangeRate.Value);
@@ -956,7 +937,7 @@ namespace ExpenseTracker.Services
                 totalBalance += convertedBalance;
             }
 
-            return totalBalance;
+            return MoneyMath.RoundAmount(totalBalance);
         }
     }   
 }

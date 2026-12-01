@@ -2,6 +2,7 @@
 using CommunityToolkit.Mvvm.Input;
 using ExpenseTracker.Models;
 using ExpenseTracker.Models.Reports;
+using ExpenseTracker.Models.Exceptions;
 using ExpenseTracker.Resources.Strings;
 using ExpenseTracker.Services;
 using ExpenseTracker.Services.Interfaces;
@@ -46,6 +47,7 @@ namespace ExpenseTracker.ViewModels
     {
         private readonly IReportService _reportService;
         private readonly ISettingsService _settingsService;
+        private readonly IDialogService _dialogService;
 
         // Baza do obliczeń (punkt w czasie, po którym przesuwają się strzałki)
         private DateTime _referenceDate = DateTime.Today;
@@ -246,15 +248,37 @@ namespace ExpenseTracker.ViewModels
 
         private bool _isCustomWealthRange;
 
-        // ======================== KONIEC MAJĄTKU =========================
+        // ======================== KONIEC deklaracji MAJĄTKU =========================
 
-        public ReportsViewModel(IReportService reportService, ISettingsService settingsService)
+        public ReportsViewModel(IReportService reportService, ISettingsService settingsService, IDialogService dialogService)
         {
-            _reportService = reportService;
-            _settingsService = settingsService;
-
+            _reportService = reportService ?? throw new ArgumentNullException(nameof(reportService));
+            _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         }
 
+        private async Task HandleMissingExchangeRateAsync(MissingExchangeRateException exception)
+        {
+            ArgumentNullException.ThrowIfNull(exception);
+
+            var message = string.Format(
+                CultureInfo.CurrentCulture,
+                AppResources.Reports_MissingExchangeRate,
+                exception.SourceCurrency,
+                exception.TargetCurrency,
+                exception.RequiredDate);
+
+            var goToExchangeRates = await _dialogService.ConfirmAsync(
+                AppResources.Reports_MissingExchangeRateTitle,
+                message,
+                AppResources.Reports_GoToExchangeRates,
+                AppResources.Common_Cancel);
+
+            if (!goToExchangeRates)
+                return;
+
+            await Shell.Current.GoToAsync("ExchangeRatesPage");
+        }
 
         public async Task InitializeAsync()
         {
@@ -278,7 +302,24 @@ namespace ExpenseTracker.ViewModels
             if (value == null) return;
 
             _referenceDate = DateTime.Today; // Powrót do "dziś" przy zmianie trybu
-            _ = UpdateRangeAndLoadAsync();   // Bezpieczne odpalenie asynchroniczne typu Fire-and-forget (XAML je obsłuży)
+            _ = UpdateRangeAndLoadSafelyAsync();   
+        }
+
+        private async Task UpdateRangeAndLoadSafelyAsync()
+        {
+            try
+            {
+                await UpdateRangeAndLoadAsync();
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Reports] Unexpected report loading error: {exception}");
+
+                await _dialogService.ShowAlertAsync(
+                    AppResources.ErrorTitle,
+                    AppResources.Reports_GenerateError,
+                    AppResources.Common_OK);
+            }
         }
 
         [RelayCommand]
@@ -323,6 +364,11 @@ namespace ExpenseTracker.ViewModels
                 CurrentPeriodLabel = FormatCustomPeriodLabel(startDate, endDate);
                 IsCustomDateExpanded = false;
             }
+            catch (MissingExchangeRateException exception)
+            {
+                IsCustomDateExpanded = true;
+                await HandleMissingExchangeRateAsync(exception);
+            }
             catch (Exception)
             {
                 CustomDateError = AppResources.Reports_GenerateError;
@@ -345,14 +391,15 @@ namespace ExpenseTracker.ViewModels
 
         private async Task UpdateRangeAndLoadAsync()
         {
-            if (SelectedScope == null || _isLoading) return;
+            if (SelectedScope is null || _isLoading)
+                return;
+
             _isLoading = true;
 
             try
             {
                 var today = DateTime.Today;
 
-                // Resetowanie flag widoczności
                 IsNavigationVisible = false;
                 IsCustomDateVisible = false;
 
@@ -385,19 +432,19 @@ namespace ExpenseTracker.ViewModels
                         break;
 
                     case ReportScope.Custom:
-                        CurrentPeriodLabel = "Własny zakres";
+                        CurrentPeriodLabel = AppResources.Reports_ScopeCustom;
                         IsCustomDateVisible = true;
                         IsCustomDateExpanded = true;
                         CustomDateError = string.Empty;
-                        // Ważne: Nie nadpisujemy StartDate i EndDate, pozwalamy użytkownikowi je wybrać!
                         break;
                 }
 
-                // Pomiń automatyczne ładowanie, jeśli użytkownik dopiero wybrał tryb "Custom" i musi ustawić daty
                 if (SelectedScope.Scope != ReportScope.Custom)
-                {
                     await LoadReportDataAsync();
-                }
+            }
+            catch (MissingExchangeRateException exception)
+            {
+                await HandleMissingExchangeRateAsync(exception);
             }
             finally
             {
@@ -1029,6 +1076,10 @@ namespace ExpenseTracker.ViewModels
 
                 RefreshVisibleWealthSeries();
                 RefreshWealthAxes();
+            }
+            catch (MissingExchangeRateException)
+            {
+                throw;
             }
             catch (InvalidOperationException ex)
             {

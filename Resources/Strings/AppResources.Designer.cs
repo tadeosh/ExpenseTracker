@@ -1708,6 +1708,15 @@ namespace ExpenseTracker.Resources.Strings {
         }
         
         /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu Go to exchange rates.
+        /// </summary>
+        internal static string Reports_GoToExchangeRates {
+            get {
+                return ResourceManager.GetString("Reports_GoToExchangeRates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         /// Wyszukuje zlokalizowany ciąg podobny do ciągu Start date cannot be greater than end date!.
         /// </summary>
         internal static string Reports_InvalidDateRange {
@@ -1722,6 +1731,24 @@ namespace ExpenseTracker.Resources.Strings {
         internal static string Reports_MainItemsOnly {
             get {
                 return ResourceManager.GetString("Reports_MainItemsOnly", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu No {0} → {1} exchange rate is available for {2:d} or an earlier date. Add the exchange rate to calculate the report correctly..
+        /// </summary>
+        internal static string Reports_MissingExchangeRate {
+            get {
+                return ResourceManager.GetString("Reports_MissingExchangeRate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu Missing exchange rate.
+        /// </summary>
+        internal static string Reports_MissingExchangeRateTitle {
+            get {
+                return ResourceManager.GetString("Reports_MissingExchangeRateTitle", resourceCulture);
             }
         }
         

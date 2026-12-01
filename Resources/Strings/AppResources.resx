@@ -884,6 +884,18 @@
     <value>No subcategory</value>
     <comment>ReportsPage</comment>
   </data>
+  <data name="Reports_MissingExchangeRate" xml:space="preserve">
+    <value>No {0} → {1} exchange rate is available for {2:d} or an earlier date. Add the exchange rate to calculate the report correctly.</value>
+    <comment>ReportsPage</comment>
+  </data>
+  <data name="Reports_MissingExchangeRateTitle" xml:space="preserve">
+    <value>Missing exchange rate</value>
+    <comment>ReportsPage</comment>
+  </data>
+  <data name="Reports_GoToExchangeRates" xml:space="preserve">
+    <value>Go to exchange rates</value>
+    <comment>ReportsPage</comment>
+  </data>
   <data name="Reports_NoSubproject" xml:space="preserve">
     <value>No subproject</value>
     <comment>ReportsPage</comment>

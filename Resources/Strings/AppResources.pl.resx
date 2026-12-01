@@ -803,6 +803,18 @@
     <value>Bez podkategorii</value>
     <comment>ReportsPage</comment>
   </data>
+  <data name="Reports_MissingExchangeRate" xml:space="preserve">
+    <value>Brakuje kursu {0} → {1} dla dnia {2:d} lub wcześniejszego. Uzupełnij kurs, aby poprawnie obliczyć raport.</value>
+    <comment>ReportsPage</comment>
+  </data>
+  <data name="Reports_MissingExchangeRateTitle" xml:space="preserve">
+    <value>Brak kursu wymiany</value>
+    <comment>ReportsPage</comment>
+  </data>
+  <data name="Reports_GoToExchangeRates" xml:space="preserve">
+    <value>Przejdź do kursów</value>
+    <comment>ReportsPage</comment>
+  </data>
   <data name="Reports_NoSubproject" xml:space="preserve">
     <value>Bez podprojektu</value>
     <comment>ReportsPage</comment>

@@ -803,6 +803,18 @@
     <value>Ohne Unterkategorie</value>
     <comment>ReportsPage</comment>
   </data>
+  <data name="Reports_MissingExchangeRate" xml:space="preserve">
+    <value>Für {0} → {1} ist am {2:d} oder früher kein Wechselkurs verfügbar. Ergänzen Sie den Kurs, damit der Bericht korrekt berechnet werden kann.</value>
+    <comment>ReportsPage</comment>
+  </data>
+  <data name="Reports_MissingExchangeRateTitle" xml:space="preserve">
+    <value>Fehlender Wechselkurs</value>
+    <comment>ReportsPage</comment>
+  </data>
+  <data name="Reports_GoToExchangeRates" xml:space="preserve">
+    <value>Zu den Wechselkursen</value>
+    <comment>ReportsPage</comment>
+  </data>
   <data name="Reports_NoSubproject" xml:space="preserve">
     <value>Ohne Unterprojekt</value>
     <comment>ReportsPage</comment>
