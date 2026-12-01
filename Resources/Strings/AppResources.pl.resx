@@ -181,6 +181,10 @@
     <value>Nie można zamknąć konta „{0}”, ponieważ posiada transakcje zaplanowane po dacie zamknięcia.</value>
     <comment>AccountsPage</comment>
   </data>
+  <data name="Accounts_CloseActiveRecurring" xml:space="preserve">
+    <value>Nie można zamknąć konta „{0}”, ponieważ jest używane przez aktywną transakcję cykliczną. Najpierw wyłącz transakcję cykliczną lub przypisz jej inne konto.</value>
+    <comment>AccountsPage</comment>
+  </data>
   <data name="Accounts_Reopen" xml:space="preserve">
     <value>Otwórz ponownie</value>
     <comment>AccountsPage</comment>
@@ -191,6 +195,10 @@
   </data>
   <data name="Accounts_Edit" xml:space="preserve">
     <value>Edytuj</value>
+    <comment>AccountsPage</comment>
+  </data>
+  <data name="Accounts_GoToRecurring" xml:space="preserve">
+    <value>Przejdź do transakcji cyklicznych</value>
     <comment>AccountsPage</comment>
   </data>
   <data name="Accounts_CloseTitle" xml:space="preserve">
@@ -641,6 +649,21 @@
   <data name="RecurringTransactionsTitle" xml:space="preserve">
     <value>Transakcje cykliczne</value>
   </data>
+	<data name="Recurring_ActivationBlockedTitle" xml:space="preserve">
+  <value>Nie można wznowić transakcji cyklicznej</value>
+</data>
+
+	<data name="Recurring_ClosedSourceAccount" xml:space="preserve">
+  <value>Nie można wznowić transakcji cyklicznej, ponieważ konto „{0}” jest zamknięte. Najpierw edytuj transakcję i wybierz aktywne konto.</value>
+</data>
+
+	<data name="Recurring_ClosedDestinationAccount" xml:space="preserve">
+  <value>Nie można wznowić transferu cyklicznego, ponieważ konto docelowe „{0}” jest zamknięte. Najpierw edytuj transfer i wybierz aktywne konto docelowe.</value>
+</data>
+
+	<data name="Recurring_AccountNotFound" xml:space="preserve">
+  <value>Nie można wznowić transakcji cyklicznej, ponieważ powiązane konto nie istnieje.</value>
+</data>
   <data name="UnitDays_1" xml:space="preserve">
     <value>Dzień</value>
   </data>

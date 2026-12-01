@@ -181,6 +181,10 @@
     <value>Das Konto „{0}“ kann nicht geschlossen werden, da nach dem Schließungsdatum noch Transaktionen geplant sind.</value>
     <comment>AccountsPage</comment>
   </data>
+  <data name="Accounts_CloseActiveRecurring" xml:space="preserve">
+    <value>Das Konto „{0}“ kann nicht geschlossen werden, da es von einer aktiven wiederkehrenden Transaktion verwendet wird. Deaktivieren Sie zuerst die wiederkehrende Transaktion oder weisen Sie ihr ein anderes Konto zu.</value>
+    <comment>AccountsPage</comment>
+  </data>
   <data name="Accounts_Reopen" xml:space="preserve">
     <value>Wieder öffnen</value>
     <comment>AccountsPage</comment>
@@ -191,6 +195,10 @@
   </data>
   <data name="Accounts_Edit" xml:space="preserve">
     <value>Bearbeiten</value>
+    <comment>AccountsPage</comment>
+  </data>
+  <data name="Accounts_GoToRecurring" xml:space="preserve">
+    <value>Zu den wiederkehrenden Transaktionen</value>
     <comment>AccountsPage</comment>
   </data>
   <data name="Accounts_CloseTitle" xml:space="preserve">
@@ -656,6 +664,21 @@
   <data name="RecurringTransactionUnitLabel" xml:space="preserve">
     <value>Wiederholen alle</value>
   </data>
+	<data name="Recurring_ActivationBlockedTitle" xml:space="preserve">
+  <value>Wiederkehrende Transaktion kann nicht fortgesetzt werden</value>
+</data>
+
+	<data name="Recurring_ClosedSourceAccount" xml:space="preserve">
+  <value>Die wiederkehrende Transaktion kann nicht fortgesetzt werden, da das Konto „{0}“ geschlossen ist. Bearbeiten Sie zuerst die Transaktion und wählen Sie ein aktives Konto aus.</value>
+</data>
+
+	<data name="Recurring_ClosedDestinationAccount" xml:space="preserve">
+  <value>Die wiederkehrende Übertragung kann nicht fortgesetzt werden, da das Zielkonto „{0}“ geschlossen ist. Bearbeiten Sie zuerst die Übertragung und wählen Sie ein aktives Zielkonto aus.</value>
+</data>
+
+	<data name="Recurring_AccountNotFound" xml:space="preserve">
+  <value>Die wiederkehrende Transaktion kann nicht fortgesetzt werden, da ein verknüpftes Konto nicht mehr existiert.</value>
+</data>
   <data name="EndDateLabel" xml:space="preserve">
     <value>Enddatum</value>
   </data>

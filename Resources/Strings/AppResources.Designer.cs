@@ -124,6 +124,15 @@ namespace ExpenseTracker.Resources.Strings {
         }
         
         /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu The account “{0}” cannot be closed because it is used by an active recurring transaction. Disable the recurring transaction or assign another account first..
+        /// </summary>
+        internal static string Accounts_CloseActiveRecurring {
+            get {
+                return ResourceManager.GetString("Accounts_CloseActiveRecurring", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         /// Wyszukuje zlokalizowany ciąg podobny do ciągu Are you sure you want to close the account “{0}”? The account history will be preserved..
         /// </summary>
         internal static string Accounts_CloseConfirmation {
@@ -210,6 +219,15 @@ namespace ExpenseTracker.Resources.Strings {
         internal static string Accounts_Edit {
             get {
                 return ResourceManager.GetString("Accounts_Edit", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu Go to recurring transactions.
+        /// </summary>
+        internal static string Accounts_GoToRecurring {
+            get {
+                return ResourceManager.GetString("Accounts_GoToRecurring", resourceCulture);
             }
         }
         
@@ -1587,6 +1605,42 @@ namespace ExpenseTracker.Resources.Strings {
         internal static string RecentTransactionsLabel {
             get {
                 return ResourceManager.GetString("RecentTransactionsLabel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu The recurring transaction cannot be resumed because a linked account no longer exists..
+        /// </summary>
+        internal static string Recurring_AccountNotFound {
+            get {
+                return ResourceManager.GetString("Recurring_AccountNotFound", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu Recurring transaction cannot be resumed.
+        /// </summary>
+        internal static string Recurring_ActivationBlockedTitle {
+            get {
+                return ResourceManager.GetString("Recurring_ActivationBlockedTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu The recurring transfer cannot be resumed because the destination account “{0}” is closed. Edit the transfer and select an active destination account first..
+        /// </summary>
+        internal static string Recurring_ClosedDestinationAccount {
+            get {
+                return ResourceManager.GetString("Recurring_ClosedDestinationAccount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        /// Wyszukuje zlokalizowany ciąg podobny do ciągu The recurring transaction cannot be resumed because the account “{0}” is closed. Edit the transaction and select an active account first..
+        /// </summary>
+        internal static string Recurring_ClosedSourceAccount {
+            get {
+                return ResourceManager.GetString("Recurring_ClosedSourceAccount", resourceCulture);
             }
         }
         

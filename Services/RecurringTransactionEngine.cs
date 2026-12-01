@@ -56,40 +56,73 @@ namespace ExpenseTracker.Services
 
                 try
                 {
+                    var sourceAccount = await _databaseService.GetAccountAsync(template.AccountId);
+
+                    if (sourceAccount is null)
+                    {
+                        _logger.LogWarning("Pominięto aktywny szablon cykliczny {TemplateId}, ponieważ konto źródłowe {AccountId} nie istnieje.", template.Id, template.AccountId);
+                        continue;
+                    }
+
+                    if (sourceAccount.ClosedDate.HasValue)
+                    {
+                        _logger.LogWarning("Pominięto aktywny szablon cykliczny {TemplateId}, ponieważ konto źródłowe {AccountId} jest zamknięte od {ClosedDate}.", template.Id, template.AccountId, sourceAccount.ClosedDate.Value);
+                        continue;
+                    }
+
+                    Account? destinationAccount = null;
+
+                    if (template.Type == TransactionType.Transfer)
+                    {
+                        if (!template.DestinationAccountId.HasValue)
+                        {
+                            _logger.LogWarning("Pominięto aktywny szablon transferu cyklicznego {TemplateId}, ponieważ nie ma konta docelowego.", template.Id);
+                            continue;
+                        }
+
+                        destinationAccount = await _databaseService.GetAccountAsync(template.DestinationAccountId.Value);
+
+                        if (destinationAccount is null)
+                        {
+                            _logger.LogWarning("Pominięto aktywny szablon transferu cyklicznego {TemplateId}, ponieważ konto docelowe {AccountId} nie istnieje.", template.Id, template.DestinationAccountId.Value);
+                            continue;
+                        }
+
+                        if (destinationAccount.ClosedDate.HasValue)
+                        {
+                            _logger.LogWarning("Pominięto aktywny szablon transferu cyklicznego {TemplateId}, ponieważ konto docelowe {AccountId} jest zamknięte od {ClosedDate}.", template.Id, template.DestinationAccountId.Value, destinationAccount.ClosedDate.Value);
+                            continue;
+                        }
+                    }
+
                     var generatedTransactions = new List<Transaction>();
                     var nextDueDate = template.NextDueDate.Date;
+                    var processingBlockedByMissingRate = false;
 
                     while (nextDueDate <= today && (!template.EndDate.HasValue || nextDueDate <= template.EndDate.Value.Date))
                     {
                         decimal? applicableExchangeRate = null;
-                        var descriptionSuffix = string.Empty;
 
-                        if (template.Type == TransactionType.Transfer && template.DestinationAccountId.HasValue)
+                        if (template.Type == TransactionType.Transfer && destinationAccount is not null && !string.Equals(sourceAccount.Currency, destinationAccount.Currency, StringComparison.OrdinalIgnoreCase))
                         {
-                            var sourceAccount = await _databaseService.GetAccountAsync(template.AccountId);
-                            var destinationAccount = await _databaseService.GetAccountAsync(template.DestinationAccountId.Value);
+                            var rate = await _databaseService.GetApplicableExchangeRateAsync(sourceAccount.Currency, destinationAccount.Currency, nextDueDate);
 
-                            if (sourceAccount.Currency != destinationAccount.Currency)
+                            if (!rate.HasValue || rate.Value <= 0m)
                             {
-                                var rate = await _databaseService.GetApplicableExchangeRateAsync(sourceAccount.Currency, destinationAccount.Currency, nextDueDate);
+                                _logger.LogWarning("Nie wygenerowano wystąpienia szablonu cyklicznego {TemplateId} z dnia {DueDate}, ponieważ brakuje kursu {SourceCurrency} -> {TargetCurrency}. NextDueDate pozostaje bez zmian.", template.Id, nextDueDate, sourceAccount.Currency, destinationAccount.Currency);
 
-                                if (rate.HasValue)
-                                {
-                                    applicableExchangeRate = rate.Value;
-                                }
-                                else
-                                {
-                                    applicableExchangeRate = 1.0m;
-                                    descriptionSuffix = $" [{AppResources.MissingRatesTitle}]";
-                                }
+                                processingBlockedByMissingRate = true;
+                                break;
                             }
+
+                            applicableExchangeRate = rate.Value;
                         }
 
                         generatedTransactions.Add(new Transaction
                         {
                             Amount = template.Amount,
                             Type = template.Type,
-                            Description = template.Description + descriptionSuffix,
+                            Description = template.Description,
                             Date = nextDueDate,
                             AccountId = template.AccountId,
                             CategoryId = template.CategoryId,
@@ -100,6 +133,9 @@ namespace ExpenseTracker.Services
 
                         nextDueDate = CalculateNextDate(nextDueDate, template.RecurrenceInterval, template.RecurrenceUnit);
                     }
+
+                    if (processingBlockedByMissingRate)
+                        continue;
 
                     var shouldDeactivate = template.EndDate.HasValue && nextDueDate > template.EndDate.Value.Date;
                     var nextDateChanged = nextDueDate != template.NextDueDate.Date;

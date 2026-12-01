@@ -182,6 +182,10 @@
     <value>The account “{0}” cannot be closed because it has transactions scheduled after the closing date.</value>
     <comment>AccountsPage</comment>
   </data>
+  <data name="Accounts_CloseActiveRecurring" xml:space="preserve">
+    <value>The account “{0}” cannot be closed because it is used by an active recurring transaction. Disable the recurring transaction or assign another account first.</value>
+    <comment>AccountsPage</comment>
+  </data>
   <data name="Accounts_Reopen" xml:space="preserve">
     <value>Reopen</value>
     <comment>AccountsPage</comment>
@@ -192,6 +196,10 @@
   </data>
   <data name="Accounts_Edit" xml:space="preserve">
     <value>Edit</value>
+    <comment>AccountsPage</comment>
+  </data>
+  <data name="Accounts_GoToRecurring" xml:space="preserve">
+    <value>Go to recurring transactions</value>
     <comment>AccountsPage</comment>
   </data>
   <data name="Accounts_CloseTitle" xml:space="preserve">
@@ -709,6 +717,21 @@
     <value>Repeat every</value>
     <comment>AddTransactionPage</comment>
   </data>
+	<data name="Recurring_ActivationBlockedTitle" xml:space="preserve">
+  <value>Recurring transaction cannot be resumed</value>
+</data>
+
+	<data name="Recurring_ClosedSourceAccount" xml:space="preserve">
+  <value>The recurring transaction cannot be resumed because the account “{0}” is closed. Edit the transaction and select an active account first.</value>
+</data>
+
+	<data name="Recurring_ClosedDestinationAccount" xml:space="preserve">
+  <value>The recurring transfer cannot be resumed because the destination account “{0}” is closed. Edit the transfer and select an active destination account first.</value>
+</data>
+
+	<data name="Recurring_AccountNotFound" xml:space="preserve">
+  <value>The recurring transaction cannot be resumed because a linked account no longer exists.</value>
+</data>
   <data name="EndDateLabel" xml:space="preserve">
     <value>End date</value>
     <comment>AddTransactionPage</comment>

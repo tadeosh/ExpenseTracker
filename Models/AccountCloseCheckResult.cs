@@ -1,7 +1,8 @@
 ﻿namespace ExpenseTracker.Models;
 
 public sealed record AccountCloseCheckResult(
-    bool CanClose, 
+    bool CanClose,
     decimal CurrentBalance,
     string Currency,
-    bool HasFutureTransactions);
+    bool HasFutureTransactions,
+    bool HasActiveRecurringTransactions);

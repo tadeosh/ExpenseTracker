@@ -1,6 +1,7 @@
 ﻿using ExpenseTracker.Helpers;
 using ExpenseTracker.Models;
 using ExpenseTracker.Models.Backup;
+using ExpenseTracker.Services;
 using ExpenseTracker.Services.Interfaces;
 using Microsoft.Extensions.Logging;
 using SQLite;
@@ -176,20 +177,24 @@ namespace ExpenseTracker.Data
                 throw new InvalidOperationException($"Nie znaleziono konta o Id {accountId}.");
 
             var asOfDate = DateTime.Today;
-            var rawBalance = await GetAccountBalanceAsOfAsync(account, asOfDate);
 
-            // Saldo konta jest wartością pieniężną. Decyzję biznesową o możliwości
-            // zamknięcia podejmujemy z dokładnością wyświetlaną użytkownikowi,
-            // a nie na podstawie resztek po przeliczeniach kursowych.
-            var currentBalance = decimal.Round(rawBalance, 2, MidpointRounding.AwayFromZero);
+            var rawBalance = await GetAccountBalanceAsOfAsync(account, asOfDate);
+            var currentBalance = MoneyMath.RoundAmount(rawBalance);
 
             var hasFutureTransactions = await HasAccountTransactionsAfterAsync(account.Id, asOfDate);
+            var hasActiveRecurringTransactions = await HasActiveRecurringTransactionForAccountAsync(account.Id, asOfDate);
+
+            var canClose =
+                currentBalance == 0m &&
+                !hasFutureTransactions &&
+                !hasActiveRecurringTransactions;
 
             return new AccountCloseCheckResult(
-                CanClose: currentBalance == 0m && !hasFutureTransactions,
+                CanClose: canClose,
                 CurrentBalance: currentBalance,
                 Currency: account.Currency,
-                HasFutureTransactions: hasFutureTransactions);
+                HasFutureTransactions: hasFutureTransactions,
+                HasActiveRecurringTransactions: hasActiveRecurringTransactions);
         }
 
         private async Task<decimal> GetAccountBalanceAsOfAsync(Account account, DateTime asOfDate)
@@ -255,6 +260,43 @@ namespace ExpenseTracker.Data
             return futureTransaction is not null;
         }
 
+        private async Task<bool> HasActiveRecurringTransactionForAccountAsync(int accountId, DateTime asOfDate)
+        {
+            var nextDay = asOfDate.Date.AddDays(1);
+
+            var recurringTransactions = await _database.Table<RecurringTransaction>()
+                .Where(recurring => recurring.IsActive &&
+                    (recurring.AccountId == accountId || recurring.DestinationAccountId == accountId))
+                .ToListAsync();
+
+            foreach (var recurring in recurringTransactions)
+            {
+                if (recurring.RecurrenceInterval <= 0)
+                    continue;
+
+                var nextDueDate = recurring.NextDueDate.Date;
+
+                if (recurring.EndDate.HasValue && nextDueDate > recurring.EndDate.Value.Date)
+                    continue;
+
+                if (nextDueDate >= nextDay)
+                    return true;
+
+                while (nextDueDate <= asOfDate.Date)
+                {
+                    nextDueDate = RecurringTransactionEngine.CalculateNextDate(nextDueDate, recurring.RecurrenceInterval, recurring.RecurrenceUnit);
+
+                    if (recurring.EndDate.HasValue && nextDueDate > recurring.EndDate.Value.Date)
+                        break;
+                }
+
+                if (nextDueDate >= nextDay && (!recurring.EndDate.HasValue || nextDueDate <= recurring.EndDate.Value.Date))
+                    return true;
+            }
+
+            return false;
+        }
+
         public async Task<int> CloseAccountAsync(Account account, DateTime closedDate)
         {
             ArgumentNullException.ThrowIfNull(account);
@@ -290,6 +332,9 @@ namespace ExpenseTracker.Data
 
             if (closeCheck.HasFutureTransactions)
                 throw new InvalidOperationException("Nie można zamknąć konta posiadającego transakcje zaplanowane po dacie zamknięcia.");
+
+            if (closeCheck.HasActiveRecurringTransactions)
+                throw new InvalidOperationException("Nie można zamknąć konta używanego przez aktywną transakcję cykliczną.");
 
             storedAccount.ClosedDate = normalizedClosedDate;
 

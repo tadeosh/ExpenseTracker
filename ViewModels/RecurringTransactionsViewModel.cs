@@ -2,8 +2,10 @@
 using CommunityToolkit.Mvvm.Input;
 using ExpenseTracker.Helpers;
 using ExpenseTracker.Models;
+using ExpenseTracker.Resources.Strings;
 using ExpenseTracker.Services.Interfaces;
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace ExpenseTracker.ViewModels
 {
@@ -36,13 +38,15 @@ namespace ExpenseTracker.ViewModels
     public partial class RecurringTransactionsViewModel : ObservableObject
     {
         private readonly IDatabaseService _databaseService;
+        private readonly IDialogService _dialogService;
 
         [ObservableProperty]
         public partial ObservableCollection<RecurringTransactionDisplayItem> Templates { get; set; } = new();
 
-        public RecurringTransactionsViewModel(IDatabaseService databaseService)
+        public RecurringTransactionsViewModel(IDatabaseService databaseService, IDialogService dialogService)
         {
-            _databaseService = databaseService;
+            _databaseService = databaseService ?? throw new ArgumentNullException(nameof(databaseService));
+            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         }
 
         public async Task LoadDataAsync()
@@ -64,12 +68,64 @@ namespace ExpenseTracker.ViewModels
         [RelayCommand]
         private async Task ToggleActiveStatusAsync(RecurringTransactionDisplayItem item)
         {
-            // Aktualizujemy encję oraz stan widoku
-            item.Transaction.IsActive = !item.Transaction.IsActive;
-            item.IsActive = item.Transaction.IsActive;
+            ArgumentNullException.ThrowIfNull(item);
 
-            await _databaseService.SaveRecurringTransactionAsync(item.Transaction);
-            // Zauważ: nie wywołujemy już LoadDataAsync(), bo XAML odświeży się sam dzięki [ObservableProperty]!
+            var transaction = item.Transaction;
+
+            if (transaction.IsActive)
+            {
+                transaction.IsActive = false;
+                item.IsActive = false;
+
+                await _databaseService.SaveRecurringTransactionAsync(transaction);
+                return;
+            }
+
+            var sourceAccount = await _databaseService.GetAccountAsync(transaction.AccountId);
+
+            if (sourceAccount is null)
+            {
+                await _dialogService.ShowAlertAsync(AppResources.Recurring_ActivationBlockedTitle, AppResources.Recurring_AccountNotFound, AppResources.Common_OK);
+                return;
+            }
+
+            if (sourceAccount.ClosedDate.HasValue)
+            {
+                var message = string.Format(CultureInfo.CurrentCulture, AppResources.Recurring_ClosedSourceAccount, sourceAccount.Name);
+
+                await _dialogService.ShowAlertAsync(AppResources.Recurring_ActivationBlockedTitle, message, AppResources.Common_OK);
+                return;
+            }
+
+            if (transaction.Type == TransactionType.Transfer)
+            {
+                if (!transaction.DestinationAccountId.HasValue)
+                {
+                    await _dialogService.ShowAlertAsync(AppResources.Recurring_ActivationBlockedTitle, AppResources.Recurring_AccountNotFound, AppResources.Common_OK);
+                    return;
+                }
+
+                var destinationAccount = await _databaseService.GetAccountAsync(transaction.DestinationAccountId.Value);
+
+                if (destinationAccount is null)
+                {
+                    await _dialogService.ShowAlertAsync(AppResources.Recurring_ActivationBlockedTitle, AppResources.Recurring_AccountNotFound, AppResources.Common_OK);
+                    return;
+                }
+
+                if (destinationAccount.ClosedDate.HasValue)
+                {
+                    var message = string.Format(CultureInfo.CurrentCulture, AppResources.Recurring_ClosedDestinationAccount, destinationAccount.Name);
+
+                    await _dialogService.ShowAlertAsync(AppResources.Recurring_ActivationBlockedTitle, message, AppResources.Common_OK);
+                    return;
+                }
+            }
+
+            transaction.IsActive = true;
+            item.IsActive = true;
+
+            await _databaseService.SaveRecurringTransactionAsync(transaction);
         }
 
         [RelayCommand]

@@ -323,6 +323,20 @@ namespace ExpenseTracker.ViewModels
                     return;
                 }
 
+                if (closeCheck.HasActiveRecurringTransactions)
+                {
+                    var goToRecurring = await _dialogService.ConfirmAsync(
+                        AppResources.Accounts_CloseTitle,
+                        string.Format(CultureInfo.CurrentCulture, AppResources.Accounts_CloseActiveRecurring, account.Name),
+                        AppResources.Accounts_GoToRecurring,
+                        AppResources.Common_Cancel);
+
+                    if (goToRecurring)
+                        await Shell.Current.GoToAsync("RecurringTransactionsPage");
+
+                    return;
+                }
+
                 var confirmed = await _dialogService.ConfirmAsync(
                     AppResources.Accounts_CloseTitle,
                     string.Format(CultureInfo.CurrentCulture, AppResources.Accounts_CloseConfirmation, account.Name),
